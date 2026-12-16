@@ -1,0 +1,36 @@
+{
+  "name": "task-progress",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-reported task progress bar in Work Status.",
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.9.0"
+    },
+    "contributes": {
+      "panel": {
+        "id": "task-progress",
+        "name": "Task Progress",
+        "icon": "progress-2"
+      },
+      "statusSection": {
+        "source": {
+          "path": "/status",
+          "interval": 5000
+        },
+        "title": "Task progress",
+        "height": 88,
+        "defaultExpanded": true
+      },
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "keepRunning": true
+      },
+      "instructions": true,
+      "opencodePlugin": "plugin"
+    }
+  }
+}
