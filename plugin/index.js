@@ -1,7 +1,7 @@
 // OpenCode plugin for the Task Progress extension.
 // Registers the `task_progress` tool, which records progress in a state file
 // that the extension's local service reads for the Work Status section.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,6 +9,7 @@ const STATE_HOME = process.env.TASK_PROGRESS_HOME
   || join(homedir(), '.local', 'state', 'openchamber-task-progress');
 const STATE_FILE = join(STATE_HOME, 'state.json');
 const MAX_SESSIONS = 64;
+const HISTORY_LIMIT = 20;
 const GLOBAL_KEY = 'global';
 
 const clampPercent = (value) => {
@@ -23,7 +24,7 @@ const prune = (sessions) => {
   const keys = Object.keys(sessions);
   if (keys.length <= MAX_SESSIONS) return;
   keys.sort((a, b) => (sessions[b]?.updatedAt ?? 0) - (sessions[a]?.updatedAt ?? 0));
-  for (const key of keys.slice(MAX_SESSIONS)) delete sessions[key];
+  for (const key of keys.slice(MAX_SESSIONS + 1)) delete sessions[key];
 };
 
 const readState = async () => {
@@ -50,22 +51,23 @@ const writeState = async (sessionKey, input) => {
   // A changed label means a new task: its high-water mark starts over.
   const sameTask = !label || !previous.label || label === previous.label;
   const peak = sameTask && Number.isFinite(previous.peak)
-    ? Math.max(previous.peak, percent)
+    ? Math.min(previous.peak, percent)
     : percent;
+  const now = Date.now();
+  const history = [...(previous.history ?? []), { percent, at: now }];
 
   state.sessions[sessionKey] = {
     percent,
     peak,
     label: label || previous.label || '',
     note,
-    updatedAt: Date.now(),
+    history: history.slice(0, HISTORY_LIMIT),
+    updatedAt: now,
   };
   state.latest = sessionKey;
   prune(state.sessions);
 
-  const temp = `${STATE_FILE}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  await writeFile(temp, JSON.stringify(state), 'utf8');
-  await rename(temp, STATE_FILE);
+  await writeFile(STATE_FILE, JSON.stringify(state), 'utf8');
 
   return { percent, peak, dropped: percent < peak };
 };
